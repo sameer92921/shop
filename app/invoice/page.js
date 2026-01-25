@@ -34,6 +34,7 @@ export default function InvoiceGenerator() {
   const [clientName, setClientName] = useState("");
   const [clientInfo, setClientInfo] = useState("");
   const [viewMode, setViewMode] = useState("editor");
+  const [isPrinting, setIsPrinting] = useState(false); // New state for loading feedback
 
   const [items, setItems] = useState([
     { id: 1, description: "", quantity: "", unit: "Pcs", price: "" },
@@ -42,7 +43,6 @@ export default function InvoiceGenerator() {
   /* --- AUTH HANDLER (HARDCODED) --- */
   const handleLogin = (e) => {
     e.preventDefault();
-    // Direct check against hardcoded values
     if (username === "Javed" && password === "Javed@786") {
       setIsAuthenticated(true);
       setLoginError("");
@@ -75,16 +75,36 @@ export default function InvoiceGenerator() {
   }
   if (pages.length === 0) pages.push([]);
 
-  /* --- Print Handler --- */
+  /* --- Mobile-Safe Print Handler --- */
   const handlePrint = () => {
     const printContainer = document.getElementById("print-container");
     if (!printContainer) return;
+
+    setIsPrinting(true); // Disable button to prevent double clicks
+
+    // 1. Move the print container to the root of the body
+    // This ensures it sits above all other Next.js layers
     const originalParent = printContainer.parentNode;
     const nextSibling = printContainer.nextSibling;
+
     document.body.appendChild(printContainer);
-    window.print();
-    if (nextSibling) originalParent.insertBefore(printContainer, nextSibling);
-    else originalParent.appendChild(printContainer);
+
+    // 2. WAIT for the browser to repaint
+    // Mobile browsers need a moment to "see" the DOM change before printing
+    setTimeout(() => {
+      window.print();
+
+      // 3. Restore the DOM after the print dialog closes (or user cancels)
+      // We give a small delay here too to ensure the print dialog has captured the data
+      setTimeout(() => {
+        if (nextSibling) {
+          originalParent.insertBefore(printContainer, nextSibling);
+        } else {
+          originalParent.appendChild(printContainer);
+        }
+        setIsPrinting(false);
+      }, 500);
+    }, 500); // 500ms delay is usually safe for mobiles
   };
 
   // ---------------------------------------------------------
@@ -159,32 +179,49 @@ export default function InvoiceGenerator() {
         @import url('https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&family=Noto+Serif+Devanagari:wght@700&display=swap');
 
         @media print {
+          /* 1. HIDE EVERYTHING except the specific print container */
           body > *:not(#print-container) { display: none !important; }
-          body { background: white !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
 
+          /* 2. Reset Body properties */
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: white !important;
+            height: 100% !important;
+            overflow: visible !important;
+          }
+
+          /* 3. Force Print Container Visibility */
           #print-container {
             display: block !important;
             visibility: visible !important;
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            z-index: 9999;
           }
 
+          /* 4. A4 Page strict sizing */
           .a4-page {
-            width: 210mm;
-            height: 297mm;
-            margin: 0;
-            padding: 8mm;
-            page-break-after: always;
+            width: 210mm !important;
+            height: 297mm !important;
+            margin: 0 !important;
+            padding: 8mm !important;
+            page-break-after: always !important;
             position: relative;
             overflow: hidden;
             box-sizing: border-box;
+            background: white;
+            border: none !important; /* Remove borders on print to avoid double lines */
           }
 
           .a4-page:last-child {
-            page-break-after: auto;
+            page-break-after: auto !important;
           }
+
+          /* Force black text */
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color: black !important; }
         }
       `}</style>
 
@@ -240,7 +277,17 @@ export default function InvoiceGenerator() {
             </div>
           </div>
           <div className="p-4 border-t bg-white sticky bottom-0 z-10 shadow-inner">
-            <Button className="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold h-12 shadow-lg" onClick={handlePrint}><Printer className="h-5 w-5 mr-2" /> Print Bill</Button>
+            <Button
+              className="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold h-12 shadow-lg transition-all"
+              onClick={handlePrint}
+              disabled={isPrinting}
+            >
+              {isPrinting ? (
+                <span className="flex items-center"><Printer className="animate-pulse mr-2 h-5 w-5" /> Preparing PDF...</span>
+              ) : (
+                <span className="flex items-center"><Printer className="h-5 w-5 mr-2" /> Generate PDF / Print</span>
+              )}
+            </Button>
           </div>
         </aside>
 
