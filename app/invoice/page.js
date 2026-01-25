@@ -41,13 +41,18 @@ export default function InvoiceGenerator() {
   ]);
 
   /* --- AUTH HANDLER (HARDCODED) --- */
-  const handleLogin = (e) => {
-    e.preventDefault();
+  const handleLogin = () => {
     if (username === "Javed" && password === "Javed@786") {
       setIsAuthenticated(true);
       setLoginError("");
     } else {
       setLoginError("Invalid Username or Password");
+    }
+  };
+
+  const handleKeyPress = (e) => {
+    if (e.key === 'Enter') {
+      handleLogin();
     }
   };
 
@@ -77,31 +82,13 @@ export default function InvoiceGenerator() {
 
   /* --- Print Handler (Mobile & Desktop Safe) --- */
   const handlePrint = () => {
-    const printContainer = document.getElementById("print-container");
-    if (!printContainer) return;
-
     setIsPrinting(true);
 
-    const originalParent = printContainer.parentNode;
-    const nextSibling = printContainer.nextSibling;
-
-    // Move to root to bypass CSS stacking contexts
-    document.body.appendChild(printContainer);
-
-    // Delay to allow DOM repaint
+    // Small delay to ensure state updates
     setTimeout(() => {
       window.print();
-
-      // Cleanup
-      setTimeout(() => {
-        if (nextSibling) {
-          originalParent.insertBefore(printContainer, nextSibling);
-        } else {
-          originalParent.appendChild(printContainer);
-        }
-        setIsPrinting(false);
-      }, 500);
-    }, 500);
+      setIsPrinting(false);
+    }, 100);
   };
 
   // ---------------------------------------------------------
@@ -119,18 +106,38 @@ export default function InvoiceGenerator() {
             <p className="text-indigo-200 text-sm mt-2">Indian Ply Center Billing System</p>
           </div>
           <div className="p-8">
-            <form onSubmit={handleLogin} className="space-y-6">
+            <div className="space-y-6">
               <div className="space-y-2">
                 <Label htmlFor="username">Username</Label>
-                <Input id="username" placeholder="Enter username" value={username} onChange={(e) => setUsername(e.target.value)} className="h-11" />
+                <Input
+                  id="username"
+                  placeholder="Enter username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  onKeyPress={handleKeyPress}
+                  className="h-11"
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input id="password" type="password" placeholder="Enter password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" />
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder="Enter password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onKeyPress={handleKeyPress}
+                  className="h-11"
+                />
               </div>
               {loginError && <div className="p-3 bg-red-50 text-red-600 text-sm rounded-lg font-medium text-center">{loginError}</div>}
-              <Button type="submit" className="w-full h-11 bg-indigo-900 hover:bg-indigo-800 text-white font-bold text-lg">Access System</Button>
-            </form>
+              <Button
+                onClick={handleLogin}
+                className="w-full h-11 bg-indigo-900 hover:bg-indigo-800 text-white font-bold text-lg"
+              >
+                Access System
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -150,52 +157,77 @@ export default function InvoiceGenerator() {
         @media print {
           /* 1. Page Setup */
           @page {
-            size: auto;
+            size: A4;
             margin: 0;
           }
 
-          /* 2. Reset Body */
+          /* 2. Reset Everything */
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+
           html, body {
             margin: 0 !important;
             padding: 0 !important;
             background: white !important;
-            height: auto !important;
             width: 100% !important;
+            height: auto !important;
             overflow: visible !important;
           }
 
-          /* 3. Hide everything except print container */
-          body > *:not(#print-container) { display: none !important; }
+          /* 3. Hide everything except print content */
+          body * {
+            visibility: hidden;
+          }
 
-          /* 4. Show print container - Relative to flow */
-          #print-container {
-            display: block !important;
+          #print-container,
+          #print-container * {
             visibility: visible !important;
-            position: relative !important;
+          }
+
+          /* 4. Position print container */
+          #print-container {
+            position: absolute !important;
             left: 0 !important;
             top: 0 !important;
             width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            transform: none !important;
+            scale: 1 !important;
           }
 
-          /* 5. A4 Page strict sizing */
+          /* 5. A4 Page sizing */
           .a4-page {
-            width: 100% !important;
-            max-width: 210mm;
-            min-height: 297mm;
-            margin: 0 auto !important;
-            padding: 5mm !important;
+            width: 210mm !important;
+            height: 297mm !important;
+            min-height: 297mm !important;
+            max-height: 297mm !important;
+            margin: 0 !important;
+            padding: 8mm !important;
             page-break-after: always;
-            position: relative;
-            background: white;
-            box-sizing: border-box;
+            page-break-inside: avoid;
+            position: relative !important;
+            background: white !important;
+            box-sizing: border-box !important;
+            display: flex !important;
+            flex-direction: column !important;
           }
 
           .a4-page:last-child {
             page-break-after: auto;
           }
 
-          /* Force colors */
-          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color: black !important; }
+          /* 6. Hide screen elements */
+          .print\\:hidden {
+            display: none !important;
+          }
+
+          /* 7. Ensure table borders print */
+          table, th, td {
+            border-color: black !important;
+          }
         }
       `}</style>
 
@@ -218,7 +250,7 @@ export default function InvoiceGenerator() {
       <div className="flex flex-col lg:flex-row flex-1 overflow-hidden h-[calc(100vh-64px)] relative">
 
         {/* --- EDITOR (Left) --- */}
-        <aside className={`w-full lg:w-[450px] bg-white border-r overflow-y-auto shadow-xl absolute lg:relative z-20 transition-transform duration-300 h-full flex flex-col ${viewMode === "preview" ? "-translate-x-full lg:translate-x-0" : ""}`}>
+        <aside className={`w-full lg:w-[450px] bg-white border-r overflow-y-auto shadow-xl absolute lg:relative z-20 transition-transform duration-300 h-full flex flex-col print:hidden ${viewMode === "preview" ? "-translate-x-full lg:translate-x-0" : ""}`}>
           <div className="p-6 space-y-6 flex-1 pb-24">
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2"><Label className="text-xs uppercase text-slate-500 font-bold">Shop GSTIN</Label><Input value={gstin} onChange={(e) => setGstin(e.target.value)} className="font-mono bg-slate-50" /></div>
@@ -256,8 +288,8 @@ export default function InvoiceGenerator() {
         </aside>
 
         {/* --- PREVIEW AREA (Right) --- */}
-        <main className="flex-1 bg-slate-200/50 p-4 md:p-8 flex justify-center items-start overflow-auto">
-          <div className="origin-top transform scale-[0.45] sm:scale-[0.6] md:scale-[0.8] lg:scale-100 transition-transform">
+        <main className={`flex-1 bg-slate-200/50 p-4 md:p-8 flex justify-center items-start overflow-auto ${isPrinting ? 'print:p-0' : ''}`}>
+          <div className={`origin-top transition-transform ${isPrinting ? '' : 'transform scale-[0.45] sm:scale-[0.6] md:scale-[0.8] lg:scale-100'}`}>
 
             <div id="print-container">
 
