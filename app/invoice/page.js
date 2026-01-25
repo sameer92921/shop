@@ -34,7 +34,7 @@ export default function InvoiceGenerator() {
   const [clientName, setClientName] = useState("");
   const [clientInfo, setClientInfo] = useState("");
   const [viewMode, setViewMode] = useState("editor");
-  const [isPrinting, setIsPrinting] = useState(false); // New state for loading feedback
+  const [isPrinting, setIsPrinting] = useState(false);
 
   const [items, setItems] = useState([
     { id: 1, description: "", quantity: "", unit: "Pcs", price: "" },
@@ -67,35 +67,32 @@ export default function InvoiceGenerator() {
   const removeItem = (id) => setItems(items.filter((i) => i.id !== id));
   const updateItem = (id, field, value) => setItems(items.map((i) => (i.id === id ? { ...i, [field]: value } : i)));
 
-  /* --- Pagination Logic (20 Items) --- */
-  const ITEMS_PER_PAGE = 20;
+  /* --- Pagination Logic (18 Items - Safe for A4 & Letter) --- */
+  const ITEMS_PER_PAGE = 18;
   const pages = [];
   for (let i = 0; i < items.length; i += ITEMS_PER_PAGE) {
     pages.push(items.slice(i, i + ITEMS_PER_PAGE));
   }
   if (pages.length === 0) pages.push([]);
 
-  /* --- Mobile-Safe Print Handler --- */
+  /* --- Print Handler (Mobile Optimized) --- */
   const handlePrint = () => {
     const printContainer = document.getElementById("print-container");
     if (!printContainer) return;
 
-    setIsPrinting(true); // Disable button to prevent double clicks
+    setIsPrinting(true);
 
-    // 1. Move the print container to the root of the body
-    // This ensures it sits above all other Next.js layers
     const originalParent = printContainer.parentNode;
     const nextSibling = printContainer.nextSibling;
 
+    // Move to root for printing
     document.body.appendChild(printContainer);
 
-    // 2. WAIT for the browser to repaint
-    // Mobile browsers need a moment to "see" the DOM change before printing
+    // Delay for rendering
     setTimeout(() => {
       window.print();
 
-      // 3. Restore the DOM after the print dialog closes (or user cancels)
-      // We give a small delay here too to ensure the print dialog has captured the data
+      // Cleanup
       setTimeout(() => {
         if (nextSibling) {
           originalParent.insertBefore(printContainer, nextSibling);
@@ -104,7 +101,7 @@ export default function InvoiceGenerator() {
         }
         setIsPrinting(false);
       }, 500);
-    }, 500); // 500ms delay is usually safe for mobiles
+    }, 500);
   };
 
   // ---------------------------------------------------------
@@ -121,47 +118,19 @@ export default function InvoiceGenerator() {
             <h1 className="text-2xl font-bold text-white">Staff Login</h1>
             <p className="text-indigo-200 text-sm mt-2">Indian Ply Center Billing System</p>
           </div>
-
           <div className="p-8">
             <form onSubmit={handleLogin} className="space-y-6">
               <div className="space-y-2">
                 <Label htmlFor="username">Username</Label>
-                <Input
-                  id="username"
-                  placeholder="Enter username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="h-11"
-                />
+                <Input id="username" placeholder="Enter username" value={username} onChange={(e) => setUsername(e.target.value)} className="h-11" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="Enter password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="h-11"
-                />
+                <Input id="password" type="password" placeholder="Enter password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" />
               </div>
-
-              {loginError && (
-                <div className="p-3 bg-red-50 text-red-600 text-sm rounded-lg font-medium text-center">
-                  {loginError}
-                </div>
-              )}
-
-              <Button type="submit" className="w-full h-11 bg-indigo-900 hover:bg-indigo-800 text-white font-bold text-lg">
-                Access System
-              </Button>
+              {loginError && <div className="p-3 bg-red-50 text-red-600 text-sm rounded-lg font-medium text-center">{loginError}</div>}
+              <Button type="submit" className="w-full h-11 bg-indigo-900 hover:bg-indigo-800 text-white font-bold text-lg">Access System</Button>
             </form>
-
-            <div className="mt-6 text-center">
-              <Link href="/" className="text-sm text-slate-500 hover:text-indigo-600 hover:underline">
-                ← Back to Home
-              </Link>
-            </div>
           </div>
         </div>
       </div>
@@ -179,48 +148,51 @@ export default function InvoiceGenerator() {
         @import url('https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&family=Noto+Serif+Devanagari:wght@700&display=swap');
 
         @media print {
-          /* 1. HIDE EVERYTHING except the specific print container */
-          body > *:not(#print-container) { display: none !important; }
+          /* 1. Page Setup */
+          @page {
+            size: A4;
+            margin: 0;
+          }
 
-          /* 2. Reset Body properties */
+          /* 2. Reset Body */
           html, body {
             margin: 0 !important;
             padding: 0 !important;
             background: white !important;
-            height: 100% !important;
+            height: auto !important;
             overflow: visible !important;
           }
 
-          /* 3. Force Print Container Visibility */
+          /* 3. Hide everything except print container */
+          body > *:not(#print-container) { display: none !important; }
+
+          /* 4. Show print container */
           #print-container {
             display: block !important;
             visibility: visible !important;
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            z-index: 9999;
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 210mm; /* Force A4 width */
           }
 
-          /* 4. A4 Page strict sizing */
+          /* 5. A4 Page strict sizing */
           .a4-page {
-            width: 210mm !important;
-            height: 297mm !important;
-            margin: 0 !important;
-            padding: 8mm !important;
-            page-break-after: always !important;
+            width: 210mm;
+            height: 297mm; /* Force A4 height */
+            margin: 0;
+            padding: 8mm;
+            page-break-after: always;
             position: relative;
-            overflow: hidden;
-            box-sizing: border-box;
             background: white;
-            border: none !important; /* Remove borders on print to avoid double lines */
+            box-sizing: border-box;
           }
 
           .a4-page:last-child {
-            page-break-after: auto !important;
+            page-break-after: auto;
           }
 
-          /* Force black text */
+          /* Force colors */
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color: black !important; }
         }
       `}</style>
@@ -234,9 +206,7 @@ export default function InvoiceGenerator() {
           <h1 className="font-bold text-lg text-slate-800">Bill Generator</h1>
         </div>
         <div className="flex gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setIsAuthenticated(false)} className="text-red-600 hover:text-red-700 hover:bg-red-50">
-            Logout
-          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setIsAuthenticated(false)} className="text-red-600 hover:text-red-700 hover:bg-red-50">Logout</Button>
           <Button variant="outline" size="sm" className="md:hidden gap-2" onClick={() => setViewMode(viewMode === "editor" ? "preview" : "editor")}>
             <Eye className="h-4 w-4" /> {viewMode === "editor" ? "Preview" : "Edit"}
           </Button>
@@ -277,16 +247,8 @@ export default function InvoiceGenerator() {
             </div>
           </div>
           <div className="p-4 border-t bg-white sticky bottom-0 z-10 shadow-inner">
-            <Button
-              className="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold h-12 shadow-lg transition-all"
-              onClick={handlePrint}
-              disabled={isPrinting}
-            >
-              {isPrinting ? (
-                <span className="flex items-center"><Printer className="animate-pulse mr-2 h-5 w-5" /> Preparing PDF...</span>
-              ) : (
-                <span className="flex items-center"><Printer className="h-5 w-5 mr-2" /> Generate PDF / Print</span>
-              )}
+            <Button className="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold h-12 shadow-lg" onClick={handlePrint} disabled={isPrinting}>
+              {isPrinting ? <span className="flex items-center"><Printer className="animate-pulse mr-2 h-5 w-5" /> Preparing...</span> : <span className="flex items-center"><Printer className="h-5 w-5 mr-2" /> Save PDF / Print</span>}
             </Button>
           </div>
         </aside>
@@ -295,7 +257,6 @@ export default function InvoiceGenerator() {
         <main className="flex-1 bg-slate-200/50 p-4 md:p-8 flex justify-center items-start overflow-auto">
           <div className="origin-top transform scale-[0.45] sm:scale-[0.6] md:scale-[0.8] lg:scale-100 transition-transform">
 
-            {/* CONTAINER FOR ALL PAGES */}
             <div id="print-container">
 
               {pages.map((pageItems, pageIndex) => {
@@ -352,7 +313,7 @@ export default function InvoiceGenerator() {
                             const globalIndex = (pageIndex * ITEMS_PER_PAGE) + i;
                             const rowTotal = (Number(item?.quantity) || 0) * (Number(item?.price) || 0);
                             return (
-                              <tr key={i} className="border-b border-dotted border-black/30 h-5">
+                              <tr key={i} className="border-b border-dotted border-black/30 h-6">
                                 <td className="border-r-2 border-black text-center font-bold">{globalIndex + 1}</td>
                                 <td className="border-r-2 border-black px-2 font-medium uppercase truncate">{item.description}</td>
                                 <td className="border-r-2 border-black text-center font-bold">{item.quantity} {item.unit}</td>
@@ -363,7 +324,7 @@ export default function InvoiceGenerator() {
                           })}
                           {/* Fillers */}
                           {Array.from({ length: emptyRows }).map((_, i) => (
-                            <tr key={`empty-${i}`} className="border-r-2 border-l-0 border-black h-5">
+                            <tr key={`empty-${i}`} className="border-r-2 border-l-0 border-black h-6">
                               <td className="border-r-2 border-black"></td><td className="border-r-2 border-black"></td>
                               <td className="border-r-2 border-black"></td><td className="border-r-2 border-black"></td><td></td>
                             </tr>
