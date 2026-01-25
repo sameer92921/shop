@@ -39,14 +39,11 @@ export default function InvoiceGenerator() {
     { id: 1, description: "", quantity: "", unit: "Pcs", price: "" },
   ]);
 
-  /* --- AUTH HANDLER (ENV VARIABLES) --- */
+  /* --- AUTH HANDLER (HARDCODED) --- */
   const handleLogin = (e) => {
     e.preventDefault();
-    // Read from .env.local
-    const validUser = process.env.NEXT_PUBLIC_ADMIN_USER;
-    const validPass = process.env.NEXT_PUBLIC_ADMIN_PASS;
-
-    if (username === validUser && password === validPass) {
+    // Direct check against hardcoded values
+    if (username === "Javed" && password === "Javed@786") {
       setIsAuthenticated(true);
       setLoginError("");
     } else {
@@ -70,7 +67,7 @@ export default function InvoiceGenerator() {
   const removeItem = (id) => setItems(items.filter((i) => i.id !== id));
   const updateItem = (id, field, value) => setItems(items.map((i) => (i.id === id ? { ...i, [field]: value } : i)));
 
-  /* --- Pagination Logic --- */
+  /* --- Pagination Logic (20 Items) --- */
   const ITEMS_PER_PAGE = 20;
   const pages = [];
   for (let i = 0; i < items.length; i += ITEMS_PER_PAGE) {
@@ -259,7 +256,6 @@ export default function InvoiceGenerator() {
                 const emptyRows = Math.max(0, ITEMS_PER_PAGE - pageItems.length);
 
                 return (
-                  /* --- SINGLE A4 PAGE --- */
                   <div key={pageIndex} className="a4-page w-[210mm] h-[297mm] bg-white text-black font-sans shadow-2xl border border-slate-300 flex flex-col justify-between p-[8mm] mb-8 print:mb-0 print:shadow-none print:border-none">
 
                     {/* 1. HEADER */}
@@ -292,7 +288,7 @@ export default function InvoiceGenerator() {
                       </div>
                     </div>
 
-                    {/* 2. TABLE (Fills space, Compact Rows h-5) */}
+                    {/* 2. TABLE */}
                     <div className="flex-grow flex flex-col relative border-b-2 border-black">
                       <table className="w-full text-xs border-collapse table-fixed">
                         <thead>
@@ -318,7 +314,7 @@ export default function InvoiceGenerator() {
                               </tr>
                             );
                           })}
-                          {/* Fill empty space */}
+                          {/* Fillers */}
                           {Array.from({ length: emptyRows }).map((_, i) => (
                             <tr key={`empty-${i}`} className="border-r-2 border-l-0 border-black h-5">
                               <td className="border-r-2 border-black"></td><td className="border-r-2 border-black"></td>
@@ -342,7 +338,7 @@ export default function InvoiceGenerator() {
                       )}
                     </div>
 
-                    {/* 3. FOOTER (Only on Last Page) */}
+                    {/* 3. FOOTER */}
                     {isLastPage ? (
                       <div className="flex-none pt-1">
                         <div className="border-b-2 border-black py-1 text-xs font-bold">Words: <span className="uppercase italic ml-1">{amountInWords}</span></div>
