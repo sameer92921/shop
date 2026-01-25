@@ -40,19 +40,14 @@ export default function InvoiceGenerator() {
     { id: 1, description: "", quantity: "", unit: "Pcs", price: "" },
   ]);
 
-  /* --- AUTH HANDLER (HARDCODED) --- */
-  const handleLogin = () => {
+  /* --- AUTH HANDLER --- */
+  const handleLogin = (e) => {
+    e.preventDefault();
     if (username === "Javed" && password === "Javed@786") {
       setIsAuthenticated(true);
       setLoginError("");
     } else {
       setLoginError("Invalid Username or Password");
-    }
-  };
-
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter') {
-      handleLogin();
     }
   };
 
@@ -80,15 +75,35 @@ export default function InvoiceGenerator() {
   }
   if (pages.length === 0) pages.push([]);
 
-  /* --- Print Handler (Mobile & Desktop Safe) --- */
+  /* --- Mobile-Proof Print Handler --- */
   const handlePrint = () => {
+    const printContainer = document.getElementById("print-container");
+    if (!printContainer) return;
+
     setIsPrinting(true);
 
-    // Small delay to ensure state updates
+    const originalParent = printContainer.parentNode;
+    const nextSibling = printContainer.nextSibling;
+
+    // 1. Move to body
+    document.body.appendChild(printContainer);
+
+    // 2. Delay for rendering repaint
     setTimeout(() => {
       window.print();
-      setIsPrinting(false);
-    }, 100);
+
+      // 3. Cleanup logic with safety check
+      setTimeout(() => {
+        if (document.body.contains(printContainer)) {
+          if (nextSibling) {
+            originalParent.insertBefore(printContainer, nextSibling);
+          } else {
+            originalParent.appendChild(printContainer);
+          }
+        }
+        setIsPrinting(false);
+      }, 500);
+    }, 500);
   };
 
   // ---------------------------------------------------------
@@ -106,38 +121,18 @@ export default function InvoiceGenerator() {
             <p className="text-indigo-200 text-sm mt-2">Indian Ply Center Billing System</p>
           </div>
           <div className="p-8">
-            <div className="space-y-6">
+            <form onSubmit={handleLogin} className="space-y-6">
               <div className="space-y-2">
                 <Label htmlFor="username">Username</Label>
-                <Input
-                  id="username"
-                  placeholder="Enter username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  onKeyPress={handleKeyPress}
-                  className="h-11"
-                />
+                <Input id="username" placeholder="Enter username" value={username} onChange={(e) => setUsername(e.target.value)} className="h-11" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="Enter password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onKeyPress={handleKeyPress}
-                  className="h-11"
-                />
+                <Input id="password" type="password" placeholder="Enter password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" />
               </div>
               {loginError && <div className="p-3 bg-red-50 text-red-600 text-sm rounded-lg font-medium text-center">{loginError}</div>}
-              <Button
-                onClick={handleLogin}
-                className="w-full h-11 bg-indigo-900 hover:bg-indigo-800 text-white font-bold text-lg"
-              >
-                Access System
-              </Button>
-            </div>
+              <Button type="submit" className="w-full h-11 bg-indigo-900 hover:bg-indigo-800 text-white font-bold text-lg">Access System</Button>
+            </form>
           </div>
         </div>
       </div>
@@ -155,18 +150,7 @@ export default function InvoiceGenerator() {
         @import url('https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&family=Noto+Serif+Devanagari:wght@700&display=swap');
 
         @media print {
-          /* 1. Page Setup */
-          @page {
-            size: A4;
-            margin: 0;
-          }
-
-          /* 2. Reset Everything */
-          * {
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-
+          /* 1. Reset Body to Defaults */
           html, body {
             margin: 0 !important;
             padding: 0 !important;
@@ -174,59 +158,49 @@ export default function InvoiceGenerator() {
             width: 100% !important;
             height: auto !important;
             overflow: visible !important;
+            display: block !important;
           }
 
-          /* 3. Hide everything except print content */
-          body * {
-            visibility: hidden;
+          /* 2. Hide Non-Print Elements */
+          body > *:not(#print-container) {
+            display: none !important;
           }
 
-          #print-container,
-          #print-container * {
-            visibility: visible !important;
-          }
-
-          /* 4. Position print container */
+          /* 3. Fluid Container */
           #print-container {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
+            display: block !important;
+            visibility: visible !important;
+            position: static !important; /* CRITICAL: Static lets it flow with page resizing */
             width: 100% !important;
             margin: 0 !important;
             padding: 0 !important;
-            transform: none !important;
-            scale: 1 !important;
           }
 
-          /* 5. A4 Page sizing */
+          /* 4. Page Sizing */
           .a4-page {
-            width: 210mm !important;
-            height: 297mm !important;
+            width: 100% !important; /* Responsive width */
+            max-width: 210mm !important; /* Don't exceed A4 */
             min-height: 297mm !important;
-            max-height: 297mm !important;
-            margin: 0 !important;
-            padding: 8mm !important;
+            margin: 0 auto !important; /* Center on page */
+            padding: 5mm !important;
+            break-after: page;
             page-break-after: always;
-            page-break-inside: avoid;
-            position: relative !important;
-            background: white !important;
-            box-sizing: border-box !important;
-            display: flex !important;
-            flex-direction: column !important;
+            position: relative;
+            background: white;
+            box-sizing: border-box;
+            border: none !important;
           }
 
           .a4-page:last-child {
             page-break-after: auto;
+            break-after: auto;
           }
 
-          /* 6. Hide screen elements */
-          .print\\:hidden {
-            display: none !important;
-          }
-
-          /* 7. Ensure table borders print */
-          table, th, td {
-            border-color: black !important;
+          /* 5. Font Colors */
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color: black !important;
           }
         }
       `}</style>
@@ -250,7 +224,7 @@ export default function InvoiceGenerator() {
       <div className="flex flex-col lg:flex-row flex-1 overflow-hidden h-[calc(100vh-64px)] relative">
 
         {/* --- EDITOR (Left) --- */}
-        <aside className={`w-full lg:w-[450px] bg-white border-r overflow-y-auto shadow-xl absolute lg:relative z-20 transition-transform duration-300 h-full flex flex-col print:hidden ${viewMode === "preview" ? "-translate-x-full lg:translate-x-0" : ""}`}>
+        <aside className={`w-full lg:w-[450px] bg-white border-r overflow-y-auto shadow-xl absolute lg:relative z-20 transition-transform duration-300 h-full flex flex-col ${viewMode === "preview" ? "-translate-x-full lg:translate-x-0" : ""}`}>
           <div className="p-6 space-y-6 flex-1 pb-24">
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2"><Label className="text-xs uppercase text-slate-500 font-bold">Shop GSTIN</Label><Input value={gstin} onChange={(e) => setGstin(e.target.value)} className="font-mono bg-slate-50" /></div>
@@ -288,8 +262,8 @@ export default function InvoiceGenerator() {
         </aside>
 
         {/* --- PREVIEW AREA (Right) --- */}
-        <main className={`flex-1 bg-slate-200/50 p-4 md:p-8 flex justify-center items-start overflow-auto ${isPrinting ? 'print:p-0' : ''}`}>
-          <div className={`origin-top transition-transform ${isPrinting ? '' : 'transform scale-[0.45] sm:scale-[0.6] md:scale-[0.8] lg:scale-100'}`}>
+        <main className="flex-1 bg-slate-200/50 p-4 md:p-8 flex justify-center items-start overflow-auto">
+          <div className="origin-top transform scale-[0.45] sm:scale-[0.6] md:scale-[0.8] lg:scale-100 transition-transform">
 
             <div id="print-container">
 
