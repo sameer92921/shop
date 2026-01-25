@@ -40,7 +40,7 @@ export default function InvoiceGenerator() {
     { id: 1, description: "", quantity: "", unit: "Pcs", price: "" },
   ]);
 
-  /* --- AUTH HANDLER --- */
+  /* --- AUTH HANDLER (HARDCODED) --- */
   const handleLogin = (e) => {
     e.preventDefault();
     if (username === "Javed" && password === "Javed@786") {
@@ -67,15 +67,15 @@ export default function InvoiceGenerator() {
   const removeItem = (id) => setItems(items.filter((i) => i.id !== id));
   const updateItem = (id, field, value) => setItems(items.map((i) => (i.id === id ? { ...i, [field]: value } : i)));
 
-  /* --- Pagination Logic (18 Items - Safe for A4 & Letter) --- */
-  const ITEMS_PER_PAGE = 18;
+  /* --- Pagination Logic (20 Items) --- */
+  const ITEMS_PER_PAGE = 20;
   const pages = [];
   for (let i = 0; i < items.length; i += ITEMS_PER_PAGE) {
     pages.push(items.slice(i, i + ITEMS_PER_PAGE));
   }
   if (pages.length === 0) pages.push([]);
 
-  /* --- Print Handler (Mobile Safe) --- */
+  /* --- Print Handler (Universal Fix) --- */
   const handlePrint = () => {
     const printContainer = document.getElementById("print-container");
     if (!printContainer) return;
@@ -85,14 +85,14 @@ export default function InvoiceGenerator() {
     const originalParent = printContainer.parentNode;
     const nextSibling = printContainer.nextSibling;
 
-    // Move to root for printing
+    // Move to root
     document.body.appendChild(printContainer);
 
-    // Delay to allow DOM repaint on mobile
+    // Wait for repaint
     setTimeout(() => {
       window.print();
 
-      // Cleanup after print dialog closes
+      // Cleanup
       setTimeout(() => {
         if (nextSibling) {
           originalParent.insertBefore(printContainer, nextSibling);
@@ -148,10 +148,10 @@ export default function InvoiceGenerator() {
         @import url('https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&family=Noto+Serif+Devanagari:wght@700&display=swap');
 
         @media print {
-          /* 1. Page Setup */
+          /* 1. Page Setup: AUTO is key for paper changing */
           @page {
-            size: auto; /* Let browser determine size to avoid blanking on mobile */
-            margin: 0;
+            size: auto;
+            margin: 0mm;
           }
 
           /* 2. Reset Body */
@@ -159,35 +159,34 @@ export default function InvoiceGenerator() {
             margin: 0 !important;
             padding: 0 !important;
             background: white !important;
-            height: auto !important;
-            min-height: 100% !important;
+            height: 100% !important;
+            width: 100% !important;
             overflow: visible !important;
-            display: block !important;
           }
 
           /* 3. Hide everything except print container */
           body > *:not(#print-container) { display: none !important; }
 
-          /* 4. Show print container - Use Relative for better flow */
+          /* 4. Show print container */
           #print-container {
             display: block !important;
-            visibility: visible !important;
-            position: relative !important;
-            left: 0 !important;
-            top: 0 !important;
+            position: relative !important; /* Changed from absolute to allow flow */
             width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            visibility: visible !important;
           }
 
-          /* 5. A4 Page strict sizing */
+          /* 5. Fluid Page Sizing */
           .a4-page {
-            width: 210mm;
-            min-height: 297mm; /* Changed to min-height */
-            margin: 0 auto; /* Center it */
-            padding: 8mm;
+            width: 100% !important; /* Adapts to paper width */
+            max-width: 210mm; /* Cap at A4 width */
+            min-height: 297mm; /* Ensure vertical space */
+            margin: 0 auto !important; /* Center on page */
+            padding: 5mm !important; /* Reduce padding slightly for safety */
             page-break-after: always;
-            position: relative;
-            background: white;
             box-sizing: border-box;
+            background: white;
           }
 
           .a4-page:last-child {
