@@ -40,7 +40,7 @@ export default function InvoiceGenerator() {
     { id: 1, description: "", quantity: "", unit: "Pcs", price: "" },
   ]);
 
-  /* --- AUTH HANDLER (HARDCODED) --- */
+  /* --- AUTH HANDLER --- */
   const handleLogin = (e) => {
     e.preventDefault();
     if (username === "Javed" && password === "Javed@786") {
@@ -75,7 +75,7 @@ export default function InvoiceGenerator() {
   }
   if (pages.length === 0) pages.push([]);
 
-  /* --- Print Handler (Mobile Optimized) --- */
+  /* --- Print Handler (Mobile Safe) --- */
   const handlePrint = () => {
     const printContainer = document.getElementById("print-container");
     if (!printContainer) return;
@@ -88,11 +88,11 @@ export default function InvoiceGenerator() {
     // Move to root for printing
     document.body.appendChild(printContainer);
 
-    // Delay for rendering
+    // Delay to allow DOM repaint on mobile
     setTimeout(() => {
       window.print();
 
-      // Cleanup
+      // Cleanup after print dialog closes
       setTimeout(() => {
         if (nextSibling) {
           originalParent.insertBefore(printContainer, nextSibling);
@@ -150,7 +150,7 @@ export default function InvoiceGenerator() {
         @media print {
           /* 1. Page Setup */
           @page {
-            size: A4;
+            size: auto; /* Let browser determine size to avoid blanking on mobile */
             margin: 0;
           }
 
@@ -160,27 +160,29 @@ export default function InvoiceGenerator() {
             padding: 0 !important;
             background: white !important;
             height: auto !important;
+            min-height: 100% !important;
             overflow: visible !important;
+            display: block !important;
           }
 
           /* 3. Hide everything except print container */
           body > *:not(#print-container) { display: none !important; }
 
-          /* 4. Show print container */
+          /* 4. Show print container - Use Relative for better flow */
           #print-container {
             display: block !important;
             visibility: visible !important;
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 210mm; /* Force A4 width */
+            position: relative !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
           }
 
           /* 5. A4 Page strict sizing */
           .a4-page {
             width: 210mm;
-            height: 297mm; /* Force A4 height */
-            margin: 0;
+            min-height: 297mm; /* Changed to min-height */
+            margin: 0 auto; /* Center it */
             padding: 8mm;
             page-break-after: always;
             position: relative;
@@ -248,7 +250,7 @@ export default function InvoiceGenerator() {
           </div>
           <div className="p-4 border-t bg-white sticky bottom-0 z-10 shadow-inner">
             <Button className="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold h-12 shadow-lg" onClick={handlePrint} disabled={isPrinting}>
-              {isPrinting ? <span className="flex items-center"><Printer className="animate-pulse mr-2 h-5 w-5" /> Preparing...</span> : <span className="flex items-center"><Printer className="h-5 w-5 mr-2" /> Save PDF / Print</span>}
+              {isPrinting ? <span className="flex items-center"><Printer className="animate-pulse mr-2 h-5 w-5" /> Preparing PDF...</span> : <span className="flex items-center"><Printer className="h-5 w-5 mr-2" /> Save PDF / Print</span>}
             </Button>
           </div>
         </aside>
@@ -313,7 +315,7 @@ export default function InvoiceGenerator() {
                             const globalIndex = (pageIndex * ITEMS_PER_PAGE) + i;
                             const rowTotal = (Number(item?.quantity) || 0) * (Number(item?.price) || 0);
                             return (
-                              <tr key={i} className="border-b border-dotted border-black/30 h-6">
+                              <tr key={i} className="border-b border-dotted border-black/30 h-5">
                                 <td className="border-r-2 border-black text-center font-bold">{globalIndex + 1}</td>
                                 <td className="border-r-2 border-black px-2 font-medium uppercase truncate">{item.description}</td>
                                 <td className="border-r-2 border-black text-center font-bold">{item.quantity} {item.unit}</td>
@@ -324,7 +326,7 @@ export default function InvoiceGenerator() {
                           })}
                           {/* Fillers */}
                           {Array.from({ length: emptyRows }).map((_, i) => (
-                            <tr key={`empty-${i}`} className="border-r-2 border-l-0 border-black h-6">
+                            <tr key={`empty-${i}`} className="border-r-2 border-l-0 border-black h-5">
                               <td className="border-r-2 border-black"></td><td className="border-r-2 border-black"></td>
                               <td className="border-r-2 border-black"></td><td className="border-r-2 border-black"></td><td></td>
                             </tr>
