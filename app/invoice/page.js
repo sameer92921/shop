@@ -75,7 +75,7 @@ export default function InvoiceGenerator() {
   }
   if (pages.length === 0) pages.push([]);
 
-  /* --- Print Handler (Universal Fix) --- */
+  /* --- Print Handler (Mobile & Desktop Safe) --- */
   const handlePrint = () => {
     const printContainer = document.getElementById("print-container");
     if (!printContainer) return;
@@ -85,10 +85,10 @@ export default function InvoiceGenerator() {
     const originalParent = printContainer.parentNode;
     const nextSibling = printContainer.nextSibling;
 
-    // Move to root
+    // Move to root to bypass CSS stacking contexts
     document.body.appendChild(printContainer);
 
-    // Wait for repaint
+    // Delay to allow DOM repaint
     setTimeout(() => {
       window.print();
 
@@ -148,10 +148,10 @@ export default function InvoiceGenerator() {
         @import url('https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&family=Noto+Serif+Devanagari:wght@700&display=swap');
 
         @media print {
-          /* 1. Page Setup: AUTO is key for paper changing */
+          /* 1. Page Setup */
           @page {
             size: auto;
-            margin: 0mm;
+            margin: 0;
           }
 
           /* 2. Reset Body */
@@ -159,7 +159,7 @@ export default function InvoiceGenerator() {
             margin: 0 !important;
             padding: 0 !important;
             background: white !important;
-            height: 100% !important;
+            height: auto !important;
             width: 100% !important;
             overflow: visible !important;
           }
@@ -167,26 +167,27 @@ export default function InvoiceGenerator() {
           /* 3. Hide everything except print container */
           body > *:not(#print-container) { display: none !important; }
 
-          /* 4. Show print container */
+          /* 4. Show print container - Relative to flow */
           #print-container {
             display: block !important;
-            position: relative !important; /* Changed from absolute to allow flow */
-            width: 100% !important;
-            margin: 0 !important;
-            padding: 0 !important;
             visibility: visible !important;
+            position: relative !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
           }
 
-          /* 5. Fluid Page Sizing */
+          /* 5. A4 Page strict sizing */
           .a4-page {
-            width: 100% !important; /* Adapts to paper width */
-            max-width: 210mm; /* Cap at A4 width */
-            min-height: 297mm; /* Ensure vertical space */
-            margin: 0 auto !important; /* Center on page */
-            padding: 5mm !important; /* Reduce padding slightly for safety */
+            width: 100% !important;
+            max-width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto !important;
+            padding: 5mm !important;
             page-break-after: always;
-            box-sizing: border-box;
+            position: relative;
             background: white;
+            box-sizing: border-box;
           }
 
           .a4-page:last-child {
