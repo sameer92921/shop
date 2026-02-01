@@ -5,9 +5,32 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Printer, ArrowLeft, Home, Eye, Lock } from "lucide-react";
+import { Plus, Trash2, Printer, ArrowLeft, Home, Eye, Lock, Loader2, Download } from "lucide-react";
 
-/* ---------- Helper: Amount to Words ---------- */
+/* -------------------------------------------------------------------------- */
+/* COOKIE UTILS                                */
+/* -------------------------------------------------------------------------- */
+const setCookie = (name, value, days) => {
+  if (typeof document === "undefined") return;
+  const expires = new Date(Date.now() + days * 864e5).toUTCString();
+  document.cookie = name + '=' + encodeURIComponent(value) + '; expires=' + expires + '; path=/';
+};
+
+const getCookie = (name) => {
+  if (typeof document === "undefined") return null;
+  return document.cookie.split('; ').reduce((r, v) => {
+    const parts = v.split('=');
+    return parts[0] === name ? decodeURIComponent(parts[1]) : r;
+  }, '');
+};
+
+const deleteCookie = (name) => {
+  setCookie(name, '', -1);
+};
+
+/* -------------------------------------------------------------------------- */
+/* HELPER FUNCTIONS                                */
+/* -------------------------------------------------------------------------- */
 const numToWords = (n) => {
   if (!n || n === 0) return "Zero";
   const a = ["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
@@ -20,8 +43,12 @@ const numToWords = (n) => {
   return num.toString();
 };
 
+/* -------------------------------------------------------------------------- */
+/* MAIN COMPONENT                                 */
+/* -------------------------------------------------------------------------- */
 export default function InvoiceGenerator() {
   /* --- AUTH STATE --- */
+  const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -40,10 +67,20 @@ export default function InvoiceGenerator() {
     { id: 1, description: "", quantity: "", unit: "Pcs", price: "" },
   ]);
 
-  /* --- AUTH HANDLER --- */
+  /* --- EFFECT: CHECK LOGIN --- */
+  useEffect(() => {
+    const session = getCookie("ipc_session");
+    if (session === "active") {
+      setIsAuthenticated(true);
+    }
+    setIsLoading(false);
+  }, []);
+
+  /* --- AUTH HANDLERS --- */
   const handleLogin = (e) => {
     e.preventDefault();
     if (username === "Javed" && password === "Javed@786") {
+      setCookie("ipc_session", "active", 30); // 30 Days Cookie
       setIsAuthenticated(true);
       setLoginError("");
     } else {
@@ -51,7 +88,14 @@ export default function InvoiceGenerator() {
     }
   };
 
-  /* --- Calculations --- */
+  const handleLogout = () => {
+    deleteCookie("ipc_session");
+    setIsAuthenticated(false);
+    setUsername("");
+    setPassword("");
+  };
+
+  /* --- CALCULATIONS --- */
   const totalAmount = items.reduce((sum, i) => sum + Number(i.quantity || 0) * Number(i.price || 0), 0);
   const taxableValue = totalAmount / 1.18;
   const totalTax = totalAmount - taxableValue;
@@ -62,12 +106,12 @@ export default function InvoiceGenerator() {
     ? numToWords(Math.round(totalAmount)).toUpperCase() + " RUPEES ONLY"
     : "";
 
-  /* --- Handlers --- */
+  /* --- ITEM HANDLERS --- */
   const addItem = () => setItems([...items, { id: Date.now(), description: "", quantity: "", unit: "Pcs", price: "" }]);
   const removeItem = (id) => setItems(items.filter((i) => i.id !== id));
   const updateItem = (id, field, value) => setItems(items.map((i) => (i.id === id ? { ...i, [field]: value } : i)));
 
-  /* --- Pagination Logic (20 Items) --- */
+  /* --- PAGINATION (20 ITEMS) --- */
   const ITEMS_PER_PAGE = 20;
   const pages = [];
   for (let i = 0; i < items.length; i += ITEMS_PER_PAGE) {
@@ -75,7 +119,7 @@ export default function InvoiceGenerator() {
   }
   if (pages.length === 0) pages.push([]);
 
-  /* --- Mobile-Proof Print Handler --- */
+  /* --- MOBILE-SAFE PRINT HANDLER --- */
   const handlePrint = () => {
     const printContainer = document.getElementById("print-container");
     if (!printContainer) return;
@@ -85,14 +129,14 @@ export default function InvoiceGenerator() {
     const originalParent = printContainer.parentNode;
     const nextSibling = printContainer.nextSibling;
 
-    // 1. Move to body
+    // 1. Move to body root
     document.body.appendChild(printContainer);
 
-    // 2. Delay for rendering repaint
+    // 2. Wait for repaint
     setTimeout(() => {
       window.print();
 
-      // 3. Cleanup logic with safety check
+      // 3. Cleanup logic
       setTimeout(() => {
         if (document.body.contains(printContainer)) {
           if (nextSibling) {
@@ -107,31 +151,55 @@ export default function InvoiceGenerator() {
   };
 
   // ---------------------------------------------------------
-  // 1. LOGIN SCREEN
+  // 1. LOADING SCREEN
+  // ---------------------------------------------------------
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <Loader2 className="h-10 w-10 animate-spin text-indigo-900" />
+      </div>
+    );
+  }
+
+  // ---------------------------------------------------------
+  // 2. LOGIN SCREEN
   // ---------------------------------------------------------
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+        <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
           <div className="bg-indigo-900 p-8 text-center">
-            <div className="w-16 h-16 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-4 backdrop-blur-sm">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/10 backdrop-blur-sm">
               <Lock className="h-8 w-8 text-white" />
             </div>
             <h1 className="text-2xl font-bold text-white">Staff Login</h1>
-            <p className="text-indigo-200 text-sm mt-2">Indian Ply Center Billing System</p>
+            <p className="mt-2 text-sm text-indigo-200">Indian Ply Center Billing System</p>
           </div>
           <div className="p-8">
             <form onSubmit={handleLogin} className="space-y-6">
               <div className="space-y-2">
                 <Label htmlFor="username">Username</Label>
-                <Input id="username" placeholder="Enter username" value={username} onChange={(e) => setUsername(e.target.value)} className="h-11" />
+                <Input
+                  id="username"
+                  placeholder="Enter username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  className="h-11"
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input id="password" type="password" placeholder="Enter password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" />
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder="Enter password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="h-11"
+                />
               </div>
-              {loginError && <div className="p-3 bg-red-50 text-red-600 text-sm rounded-lg font-medium text-center">{loginError}</div>}
-              <Button type="submit" className="w-full h-11 bg-indigo-900 hover:bg-indigo-800 text-white font-bold text-lg">Access System</Button>
+              {loginError && <div className="rounded-lg bg-red-50 p-3 text-center text-sm font-medium text-red-600">{loginError}</div>}
+              <Button type="submit" className="h-11 w-full bg-indigo-900 text-lg font-bold text-white hover:bg-indigo-800">Access System</Button>
             </form>
           </div>
         </div>
@@ -140,17 +208,17 @@ export default function InvoiceGenerator() {
   }
 
   // ---------------------------------------------------------
-  // 2. INVOICE GENERATOR
+  // 3. INVOICE GENERATOR
   // ---------------------------------------------------------
   return (
-    <div className="min-h-screen bg-slate-100 font-sans text-slate-900 flex flex-col">
+    <div className="flex min-h-screen flex-col bg-slate-100 font-sans text-slate-900">
 
-      {/* ---- GLOBAL STYLES ---- */}
+      {/* ---- GLOBAL STYLES (Print Fixes) ---- */}
       <style jsx global>{`
         @import url('https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&family=Noto+Serif+Devanagari:wght@700&display=swap');
 
         @media print {
-          /* 1. Reset Body to Defaults */
+          /* 1. Page & Body Reset */
           html, body {
             margin: 0 !important;
             padding: 0 !important;
@@ -161,27 +229,25 @@ export default function InvoiceGenerator() {
             display: block !important;
           }
 
-          /* 2. Hide Non-Print Elements */
-          body > *:not(#print-container) {
-            display: none !important;
-          }
+          /* 2. Hide UI */
+          body > *:not(#print-container) { display: none !important; }
 
-          /* 3. Fluid Container */
+          /* 3. Fluid Container (Static position for flow) */
           #print-container {
             display: block !important;
             visibility: visible !important;
-            position: static !important; /* CRITICAL: Static lets it flow with page resizing */
+            position: static !important;
             width: 100% !important;
             margin: 0 !important;
             padding: 0 !important;
           }
 
-          /* 4. Page Sizing */
+          /* 4. Page Sizing (Responsive width, centered) */
           .a4-page {
-            width: 100% !important; /* Responsive width */
-            max-width: 210mm !important; /* Don't exceed A4 */
-            min-height: 297mm !important;
-            margin: 0 auto !important; /* Center on page */
+            width: 100% !important;
+            max-width: 210mm !important;
+            min-height: 297mm;
+            margin: 0 auto !important;
             padding: 5mm !important;
             break-after: page;
             page-break-after: always;
@@ -196,74 +262,71 @@ export default function InvoiceGenerator() {
             break-after: auto;
           }
 
-          /* 5. Font Colors */
-          * {
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-            color: black !important;
-          }
+          /* 5. Colors */
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color: black !important; }
         }
       `}</style>
 
       {/* --- HEADER --- */}
-      <header className="bg-white border-b h-16 px-4 flex items-center justify-between sticky top-0 z-50 print:hidden">
+      <header className="sticky top-0 z-50 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 print:hidden">
         <div className="flex items-center gap-3">
           <Link href="/">
             <Button variant="ghost" size="icon"><ArrowLeft className="h-5 w-5" /></Button>
           </Link>
-          <h1 className="font-bold text-lg text-slate-800">Bill Generator</h1>
+          <h1 className="text-lg font-bold text-slate-800">Bill Generator</h1>
         </div>
         <div className="flex gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setIsAuthenticated(false)} className="text-red-600 hover:text-red-700 hover:bg-red-50">Logout</Button>
-          <Button variant="outline" size="sm" className="md:hidden gap-2" onClick={() => setViewMode(viewMode === "editor" ? "preview" : "editor")}>
+          <Button variant="ghost" size="sm" onClick={handleLogout} className="text-red-600 hover:bg-red-50 hover:text-red-700">Logout</Button>
+          <Button variant="outline" size="sm" className="gap-2 md:hidden" onClick={() => setViewMode(viewMode === "editor" ? "preview" : "editor")}>
             <Eye className="h-4 w-4" /> {viewMode === "editor" ? "Preview" : "Edit"}
           </Button>
         </div>
       </header>
 
-      <div className="flex flex-col lg:flex-row flex-1 overflow-hidden h-[calc(100vh-64px)] relative">
+      <div className="relative flex h-[calc(100vh-64px)] flex-col overflow-hidden lg:flex-row">
 
         {/* --- EDITOR (Left) --- */}
-        <aside className={`w-full lg:w-[450px] bg-white border-r overflow-y-auto shadow-xl absolute lg:relative z-20 transition-transform duration-300 h-full flex flex-col ${viewMode === "preview" ? "-translate-x-full lg:translate-x-0" : ""}`}>
-          <div className="p-6 space-y-6 flex-1 pb-24">
+        <aside className={`absolute z-20 flex h-full w-full flex-col border-r border-slate-200 bg-white shadow-xl transition-transform duration-300 lg:relative lg:w-112 lg:translate-x-0 ${viewMode === "preview" ? "-translate-x-full" : "translate-x-0"}`}>
+          <div className="flex-1 space-y-6 overflow-y-auto p-6 pb-24">
             <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2"><Label className="text-xs uppercase text-slate-500 font-bold">Shop GSTIN</Label><Input value={gstin} onChange={(e) => setGstin(e.target.value)} className="font-mono bg-slate-50" /></div>
-              <div><Label className="text-xs uppercase text-slate-500 font-bold">Date</Label><Input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} className="bg-slate-50" /></div>
-              <div><Label className="text-xs uppercase text-slate-500 font-bold">Invoice No</Label><Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} className="font-mono bg-slate-50" placeholder="e.g. 101" /></div>
+              <div className="col-span-2"><Label className="text-xs font-bold uppercase text-slate-500">Shop GSTIN</Label><Input value={gstin} onChange={(e) => setGstin(e.target.value)} className="font-mono bg-slate-50" /></div>
+              <div><Label className="text-xs font-bold uppercase text-slate-500">Date</Label><Input type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} className="bg-slate-50" /></div>
+              <div><Label className="text-xs font-bold uppercase text-slate-500">Invoice No</Label><Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} className="font-mono bg-slate-50" placeholder="e.g. 101" /></div>
             </div>
             <div className="space-y-4 border-t pt-4">
-              <div><Label className="text-xs uppercase text-slate-500 font-bold">Customer Name</Label><Input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Enter Name" /></div>
-              <div><Label className="text-xs uppercase text-slate-500 font-bold">Address / Mobile</Label><Textarea value={clientInfo} onChange={(e) => setClientInfo(e.target.value)} placeholder="Enter Address..." className="min-h-[60px]" /></div>
+              <div><Label className="text-xs font-bold uppercase text-slate-500">Customer Name</Label><Input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Enter Name" /></div>
+              <div><Label className="text-xs font-bold uppercase text-slate-500">Address / Mobile</Label><Textarea value={clientInfo} onChange={(e) => setClientInfo(e.target.value)} placeholder="Enter Address..." className="min-h-16" /></div>
             </div>
             <div className="space-y-3 border-t pt-4">
-              <Label className="text-xs uppercase text-slate-500 font-bold">Items ({items.length})</Label>
+              <Label className="text-xs font-bold uppercase text-slate-500">Items ({items.length})</Label>
               {items.map((item, idx) => (
-                <div key={item.id} className="border border-slate-200 p-3 rounded-lg bg-slate-50 relative group">
-                  <div className="absolute top-1 right-1 text-xs font-mono text-slate-400">#{idx + 1}</div>
-                  <Button variant="ghost" size="icon" className="absolute top-1 right-6 h-6 w-6" onClick={() => removeItem(item.id)}>
-                    <Trash2 className="h-3 w-3 text-red-400 hover:text-red-600" />
-                  </Button>
-                  <Input className="mb-2 h-8 text-sm bg-white" placeholder="Description" value={item.description} onChange={(e) => updateItem(item.id, "description", e.target.value)} />
+                <div key={item.id} className="relative rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <div className="absolute right-2 top-2">
+                    <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-red-600" onClick={() => removeItem(item.id)}>
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                  <Input className="mb-2 h-8 bg-white text-sm" placeholder="Description" value={item.description} onChange={(e) => updateItem(item.id, "description", e.target.value)} />
                   <div className="flex gap-2">
-                    <div className="w-1/3"><Input placeholder="Qty" className="h-8 text-sm bg-white text-center" type="number" value={item.quantity} onChange={(e) => updateItem(item.id, "quantity", e.target.value)} /></div>
-                    <div className="w-1/3"><Input placeholder="Unit" className="h-8 text-sm bg-white text-center" value={item.unit} onChange={(e) => updateItem(item.id, "unit", e.target.value)} /></div>
-                    <div className="w-1/3"><Input placeholder="Rate" className="h-8 text-sm bg-white" type="number" value={item.price} onChange={(e) => updateItem(item.id, "price", e.target.value)} /></div>
+                    <div className="w-1/3"><Input placeholder="Qty" className="h-8 bg-white text-center text-sm" type="number" value={item.quantity} onChange={(e) => updateItem(item.id, "quantity", e.target.value)} /></div>
+                    <div className="w-1/3"><Input placeholder="Unit" className="h-8 bg-white text-center text-sm" value={item.unit} onChange={(e) => updateItem(item.id, "unit", e.target.value)} /></div>
+                    <div className="w-1/3"><Input placeholder="Rate" className="h-8 bg-white text-sm" type="number" value={item.price} onChange={(e) => updateItem(item.id, "price", e.target.value)} /></div>
                   </div>
                 </div>
               ))}
-              <Button variant="outline" className="w-full border-dashed border-slate-300" onClick={addItem}><Plus className="h-4 w-4 mr-2" /> Add Item</Button>
+              <Button variant="outline" className="w-full border-dashed border-slate-300 py-4" onClick={addItem}><Plus className="mr-2 h-4 w-4" /> Add Item</Button>
             </div>
           </div>
-          <div className="p-4 border-t bg-white sticky bottom-0 z-10 shadow-inner">
-            <Button className="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold h-12 shadow-lg" onClick={handlePrint} disabled={isPrinting}>
-              {isPrinting ? <span className="flex items-center"><Printer className="animate-pulse mr-2 h-5 w-5" /> Preparing PDF...</span> : <span className="flex items-center"><Printer className="h-5 w-5 mr-2" /> Save PDF / Print</span>}
+          <div className="sticky bottom-0 z-10 border-t bg-white p-4 shadow-inner">
+            <Button className="h-12 w-full bg-indigo-900 text-lg font-bold text-white hover:bg-indigo-800" onClick={handlePrint} disabled={isPrinting}>
+              {isPrinting ? <span className="flex items-center"><Printer className="mr-2 h-5 w-5 animate-pulse" /> Preparing PDF...</span> : <span className="flex items-center"><Printer className="h-5 w-5 mr-2" /> Save PDF / Print</span>}
             </Button>
           </div>
         </aside>
 
         {/* --- PREVIEW AREA (Right) --- */}
         <main className="flex-1 bg-slate-200/50 p-4 md:p-8 flex justify-center items-start overflow-auto">
-          <div className="origin-top transform scale-[0.45] sm:scale-[0.6] md:scale-[0.8] lg:scale-100 transition-transform">
+          <div className="origin-top transform transition-transform duration-200 scale-[0.45] sm:scale-[0.6] md:scale-[0.8] lg:scale-100">
 
             <div id="print-container">
 
@@ -272,7 +335,7 @@ export default function InvoiceGenerator() {
                 const emptyRows = Math.max(0, ITEMS_PER_PAGE - pageItems.length);
 
                 return (
-                  <div key={pageIndex} className="a4-page w-[210mm] h-[297mm] bg-white text-black font-sans shadow-2xl border border-slate-300 flex flex-col justify-between p-[8mm] mb-8 print:mb-0 print:shadow-none print:border-none">
+                  <div key={pageIndex} className="a4-page mb-8 flex flex-col justify-between border border-slate-300 bg-white p-[8mm] font-sans text-black shadow-2xl print:mb-0 print:border-none print:shadow-none">
 
                     {/* 1. HEADER */}
                     <div className="flex-none">
@@ -296,16 +359,16 @@ export default function InvoiceGenerator() {
                         <div className="w-1/2 py-1 font-bold border-r-2 border-black flex items-center">NO: <span className="font-mono text-base ml-2">{invoiceNumber}</span></div>
                         <div className="w-1/2 py-1 font-bold text-right flex items-center justify-end">DATE: <span className="font-mono text-base ml-2">{invoiceDate}</span></div>
                       </div>
-                      <div className="py-1 border-b-2 border-black text-sm font-bold min-h-[30px] flex items-end">
+                      <div className="py-1 border-b-2 border-black text-sm font-bold min-h-8 flex items-end">
                         <span className="w-10 shrink-0 mb-0.5">M/s:</span><div className="flex-1 uppercase border-b border-dotted border-black mx-1 mb-0.5 pl-2">{clientName}</div>
                       </div>
-                      <div className="py-1 border-b-2 border-black text-sm font-bold min-h-[30px] flex items-end">
+                      <div className="py-1 border-b-2 border-black text-sm font-bold min-h-8 flex items-end">
                         <span className="w-16 shrink-0 mb-0.5">Address:</span><div className="flex-1 uppercase border-b border-dotted border-black mx-1 mb-0.5 pl-2 text-xs">{clientInfo}</div>
                       </div>
                     </div>
 
                     {/* 2. TABLE */}
-                    <div className="flex-grow flex flex-col relative border-b-2 border-black">
+                    <div className="grow flex flex-col relative border-b-2 border-black">
                       <table className="w-full text-xs border-collapse table-fixed">
                         <thead>
                           <tr className="border-b-2 border-black bg-slate-100 print:bg-transparent h-7">
@@ -373,7 +436,7 @@ export default function InvoiceGenerator() {
                             <div className="flex justify-between px-2 py-0.5 font-bold bg-slate-100 print:bg-transparent"><span>G. Total</span><span>₹ {totalAmount.toFixed(2)}</span></div>
                           </div>
                         </div>
-                        <div className="pt-1 flex flex-col justify-between h-[80px]">
+                        <div className="pt-1 flex flex-col justify-between h-20">
                           <div className="text-[10px] font-bold leading-tight"><p style={{fontFamily: '"Tiro Devanagari Hindi", serif'}}>नोट: दरवाजा, प्लाई बोर्ड, सनमाईका, शीशा, एल्युमिनियम, किचन बास्केट, लॉक, कब्ज़ा, सिटकिनी, मुठिया, स्क्रू, पर्दा पाईप इत्यादि मिलता है।</p></div>
                           <div className="flex justify-between items-end pb-0">
                             <div className="font-bold text-[10px] border-t border-black px-4 pt-0.5">Customer Signature</div>
@@ -382,7 +445,7 @@ export default function InvoiceGenerator() {
                         </div>
                       </div>
                     ) : (
-                      <div className="flex-none h-[120px] flex items-end justify-center">
+                      <div className="flex-none h-32 flex items-end justify-center">
                         <span className="text-xs font-bold text-gray-400">Page {pageIndex + 1}</span>
                       </div>
                     )}
