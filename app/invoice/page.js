@@ -1,5 +1,4 @@
 import { connection } from "next/server";
-import "@fontsource/tiro-devanagari-hindi/400.css";
 import BillEditor from "./bill-editor";
 
 export const metadata = { title: "New bill · Indian Ply Center" };

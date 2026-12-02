@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Eye, FileText, Plus, Printer, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, FileText, Plus, Trash2 } from "lucide-react";
 import ShopHeader from "@/components/shop-header";
 import InvoicePaper from "./invoice-paper";
 import { billTotals, linePaise, money } from "./amounts";
@@ -22,7 +22,6 @@ export default function BillEditor({ today }) {
   const [review, setReview] = useState(false);
   const nextId = useRef(1);
   const heading = useRef(null);
-  const previewFrame = useRef(null);
   const totals = billTotals(items);
 
   useEffect(() => {
@@ -30,13 +29,7 @@ export default function BillEditor({ today }) {
     heading.current.focus();
     const previousTitle = document.title;
     document.title = "Invoice " + details.invoiceNumber + " · Indian Ply Center";
-    const frame = previewFrame.current;
-    const resize = () => frame.style.setProperty("--paper-zoom", Math.min(1, frame.clientWidth / (210 * 96 / 25.4)));
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(frame);
     return () => {
-      observer.disconnect();
       document.title = previousTitle;
     };
   }, [review, details.invoiceNumber]);
@@ -69,11 +62,6 @@ export default function BillEditor({ today }) {
     heading.current?.focus();
   }
 
-  async function printBill() {
-    await document.fonts.ready;
-    window.print();
-  }
-
   return (
     <div className="billing">
       <div className="screen-only"><ShopHeader /></div>
@@ -85,11 +73,10 @@ export default function BillEditor({ today }) {
             <div><p className="eyebrow"><span />Billing desk</p>
               <h1 ref={heading} tabIndex={-1}>{review ? "Invoice preview" : "New bill"}</h1>
             </div>
-            {review && <button className="action" onClick={printBill}><Printer size={17} />Print / Save PDF</button>}
           </div>
         </div>
         {review ? (
-          <div className="preview-frame" ref={previewFrame}><InvoicePaper details={details} items={items} totals={totals} /></div>
+          <InvoicePaper details={details} items={items} total={money(totals.total)} />
         ) : (
           <form className="bill-grid" onSubmit={openPreview}>
             <div className="editor-panels">
@@ -121,9 +108,9 @@ export default function BillEditor({ today }) {
                     <Field id={`description-${item.id}`} label="Description" required pattern=".*\S.*" maxLength={85} placeholder="e.g. 18 mm waterproof plywood"
                       value={item.description} onChange={e => itemField(item.id, "description", e.target.value)} />
                     <div className="line-values">
-                      <Field label="Quantity" type="number" required min="0.001" max="99999" step="0.001" value={item.quantity} onChange={e => itemField(item.id, "quantity", e.target.value)} />
+                      <Field label="Quantity" type="number" inputMode="decimal" required min="0.001" max="99999" step="0.001" value={item.quantity} onChange={e => itemField(item.id, "quantity", e.target.value)} />
                       <Field label="Unit" list="units" required pattern=".*\S.*" maxLength={8} value={item.unit} onChange={e => itemField(item.id, "unit", e.target.value)} />
-                      <Field label="Rate (₹)" type="number" required min="0.01" max="999999" step="0.01" placeholder="0.00" value={item.price} onChange={e => itemField(item.id, "price", e.target.value)} />
+                      <Field label="Rate (₹)" type="number" inputMode="decimal" required min="0.01" max="999999" step="0.01" placeholder="0.00" value={item.price} onChange={e => itemField(item.id, "price", e.target.value)} />
                     </div>
                     <div className="line-total">Line amount <strong>₹{money(linePaise(item))}</strong></div>
                   </fieldset>
